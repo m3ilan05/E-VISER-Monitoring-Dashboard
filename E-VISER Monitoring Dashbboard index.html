@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-VISER - Monitoring Dashboard (Multi-Halaman)</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f4f8;
+            padding: 20px;
+        }
+        
+        .dashboard {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow: hidden;
+            min-height: 700px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #1a5276, #2e86c1);
+            color: white;
+            padding: 20px 30px;
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        
+        .page-indicator {
+            background: #e9ecef;
+            padding: 12px 20px;
+            text-align: center;
+            font-weight: bold;
+            color: #1a5276;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .page-indicator span {
+            background: #1a5276;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            margin: 0 5px;
+        }
+        
+        .page-content {
+            flex: 1;
+            padding: 30px;
+            min-height: 550px;
+        }
+        
+        .nav-buttons {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #e9ecef;
+        }
+        
+        .nav-btn {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        .nav-btn.prev { background: #6c757d; color: white; }
+        .nav-btn.next { background: #2e86c1; color: white; }
+        .nav-btn:hover { transform: scale(1.02); opacity: 0.9; }
+        .nav-btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        
+        #map { height: 500px; border-radius: 15px; border: 1px solid #ddd; }
+        
+        .card {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            border: 1px solid #e9ecef;
+            margin-bottom: 20px;
+        }
+        
+        .card h3 {
+            color: #1a5276;
+            margin-bottom: 15px;
+            font-size: 18px;
+            border-left: 4px solid #2e86c1;
+            padding-left: 12px;
+        }
+        
+        .stats-grid {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .stat-box {
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            text-align: center;
+            flex: 1;
+            min-width: 100px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .stat-number {
+            font-size: 28px;
+            font-weight: bold;
+            color: #1a5276;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        
+        .filter-select {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            background: white;
+            font-size: 12px;
+            cursor: pointer;
+            min-width: 200px;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary { background: #2e86c1; color: white; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-warning { background: #ffc107; color: #333; }
+        .btn-primary:hover { background: #1a5276; }
+        
+        .table-container {
+            max-height: 350px;
+            overflow-y: auto;
+            border-radius: 12px;
+            border: 1px solid #e9ecef;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        th { background: #e9ecef; position: sticky; top: 0; }
+        
+        .status-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        .status-dot.hijau { background: #28a745; }
+        .status-dot.kuning { background: #ffc107; }
+        .status-dot.merah { background: #dc3545; }
+        
+        .legend {
+            display: flex;
+            gap: 20px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .export-btn {
+            background: #28a745;
+            color: white;
+            padding: 8px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        
+        canvas { max-height: 300px; }
+        
+        .detail-titik-item {
+            background: white;
+            padding: 12px 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            border-left: 4px solid;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .detail-titik-item.merah { border-left-color: #dc3545; }
+        .detail-titik-item.kuning { border-left-color: #ffc107; }
+        .detail-titik-item.hijau { border-left-color: #28a745; }
+        
+        .filter-row {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .plastic-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            margin-right: 5px;
+        }
+        .badge-pet { background: #1a5276; color: white; }
+        .badge-hdpe { background: #2e86c1; color: white; }
+        .badge-pp { background: #48c9b0; color: white; }
+        .badge-ps { background: #5dade2; color: white; }
+        .badge-pvc { background: #85c1e9; color: white; }
+    </style>
+</head>
+<body>
+<div class="dashboard">
+    <div class="header">
+        <h1>🌊 E-VISER Monitoring Dashboard</h1>
+        <p>Sistem Intersepsi dan Monitoring Sampah Plastik Sungai Berbasis AI | Real-Time</p>
+    </div>
+    
+    <div class="page-indicator" id="pageIndicator">
+        Halaman <span id="currentPageNum">1</span> dari <span id="totalPages">6</span>
+    </div>
+    
+    <div class="page-content" id="pageContent"></div>
+    
+    <div class="nav-buttons">
+        <button class="nav-btn prev" id="prevBtn" onclick="changePage(-1)">◀ Preview</button>
+        <button class="nav-btn next" id="nextBtn" onclick="changePage(1)">Next ▶</button>
+    </div>
+</div>
+
+<script>
+    // ==================== DATA LENGKAP (SINKRON) ====================
+    var locations = [
+        { id: 'LOC-060', lat: -6.97, lng: 107.59, name: 'Muara Citarum', status: 'merah', itemsPerMin: 120, totalSampah: 180,
+          volume: { PET: 85, HDPE: 45, PP: 30, PS: 12, PVC: 8 } },
+        { id: 'LOC-042', lat: -6.85, lng: 106.88, name: 'Muara Cisadane', status: 'kuning', itemsPerMin: 75, totalSampah: 133,
+          volume: { PET: 65, HDPE: 35, PP: 20, PS: 8, PVC: 5 } },
+        { id: 'LOC-068', lat: -6.64, lng: 106.78, name: 'Muara Brantas', status: 'hijau', itemsPerMin: 35, totalSampah: 60,
+          volume: { PET: 30, HDPE: 15, PP: 10, PS: 3, PVC: 2 } },
+        { id: 'LOC-022', lat: -7.10, lng: 107.84, name: 'Muara Serayu', status: 'kuning', itemsPerMin: 68, totalSampah: 103,
+          volume: { PET: 55, HDPE: 25, PP: 15, PS: 5, PVC: 3 } },
+        { id: 'LOC-099', lat: -7.18, lng: 107.83, name: 'Muara Progo', status: 'hijau', itemsPerMin: 25, totalSampah: 41,
+          volume: { PET: 20, HDPE: 10, PP: 8, PS: 2, PVC: 1 } },
+        { id: 'LOC-101', lat: -7.85, lng: 110.37, name: 'Muara Opak', status: 'hijau', itemsPerMin: 20, totalSampah: 31,
+          volume: { PET: 15, HDPE: 8, PP: 5, PS: 2, PVC: 1 } },
+        { id: 'LOC-102', lat: -7.55, lng: 112.65, name: 'Muara Welang', status: 'kuning', itemsPerMin: 55, totalSampah: 85,
+          volume: { PET: 45, HDPE: 22, PP: 12, PS: 4, PVC: 2 } },
+        { id: 'LOC-103', lat: -7.45, lng: 112.85, name: 'Muara Porong', status: 'hijau', itemsPerMin: 30, totalSampah: 48,
+          volume: { PET: 25, HDPE: 12, PP: 7, PS: 3, PVC: 1 } },
+        { id: 'LOC-104', lat: -5.19, lng: 119.42, name: 'Muara Jeneberang', status: 'hijau', itemsPerMin: 22, totalSampah: 36,
+          volume: { PET: 18, HDPE: 9, PP: 6, PS: 2, PVC: 1 } },
+        { id: 'LOC-105', lat: -2.99, lng: 104.76, name: 'Muara Musi', status: 'kuning', itemsPerMin: 62, totalSampah: 105,
+          volume: { PET: 50, HDPE: 28, PP: 18, PS: 6, PVC: 3 } }
+    ];
+    
+    // Data untuk tabel
+    var rawData = [
+        { waktu: '08:30', lokasi: 'Muara Citarum', jenis: 'PET', berat: 85, status: '🔴 Intersepsi Aktif', volume: '85%' },
+        { waktu: '08:30', lokasi: 'Muara Citarum', jenis: 'HDPE', berat: 45, status: '🔴 Intersepsi Aktif', volume: '85%' },
+        { waktu: '08:30', lokasi: 'Muara Citarum', jenis: 'PP', berat: 30, status: '🔴 Intersepsi Aktif', volume: '85%' },
+        { waktu: '08:25', lokasi: 'Muara Cisadane', jenis: 'PET', berat: 65, status: '🟡 Siaga', volume: '72%' },
+        { waktu: '08:25', lokasi: 'Muara Cisadane', jenis: 'HDPE', berat: 35, status: '🟡 Siaga', volume: '72%' },
+        { waktu: '08:25', lokasi: 'Muara Cisadane', jenis: 'PP', berat: 20, status: '🟡 Siaga', volume: '72%' },
+        { waktu: '08:20', lokasi: 'Muara Brantas', jenis: 'PET', berat: 30, status: '🟢 Normal', volume: '35%' },
+        { waktu: '08:20', lokasi: 'Muara Brantas', jenis: 'HDPE', berat: 15, status: '🟢 Normal', volume: '35%' },
+        { waktu: '08:15', lokasi: 'Muara Serayu', jenis: 'PET', berat: 55, status: '🟡 Siaga', volume: '68%' },
+        { waktu: '08:15', lokasi: 'Muara Serayu', jenis: 'HDPE', berat: 25, status: '🟡 Siaga', volume: '68%' },
+        { waktu: '08:10', lokasi: 'Muara Progo', jenis: 'PET', berat: 20, status: '🟢 Normal', volume: '28%' },
+        { waktu: '08:10', lokasi: 'Muara Progo', jenis: 'HDPE', berat: 10, status: '🟢 Normal', volume: '28%' },
+        { waktu: '08:05', lokasi: 'Muara Opak', jenis: 'PET', berat: 15, status: '🟢 Normal', volume: '22%' },
+        { waktu: '08:05', lokasi: 'Muara Opak', jenis: 'HDPE', berat: 8, status: '🟢 Normal', volume: '22%' },
+        { waktu: '08:00', lokasi: 'Muara Welang', jenis: 'PET', berat: 45, status: '🟡 Siaga', volume: '58%' },
+        { waktu: '08:00', lokasi: 'Muara Welang', jenis: 'HDPE', berat: 22, status: '🟡 Siaga', volume: '58%' },
+        { waktu: '07:55', lokasi: 'Muara Porong', jenis: 'PET', berat: 25, status: '🟢 Normal', volume: '32%' },
+        { waktu: '07:55', lokasi: 'Muara Porong', jenis: 'HDPE', berat: 12, status: '🟢 Normal', volume: '32%' },
+        { waktu: '07:50', lokasi: 'Muara Jeneberang', jenis: 'PET', berat: 18, status: '🟢 Normal', volume: '25%' },
+        { waktu: '07:50', lokasi: 'Muara Jeneberang', jenis: 'HDPE', berat: 9, status: '🟢 Normal', volume: '25%' },
+        { waktu: '07:45', lokasi: 'Muara Musi', jenis: 'PET', berat: 50, status: '🟡 Siaga', volume: '65%' },
+        { waktu: '07:45', lokasi: 'Muara Musi', jenis: 'HDPE', berat: 28, status: '🟡 Siaga', volume: '65%' }
+    ];
+    
+    var currentPage = 1;
+    var totalPages = 6;
+    var map = null;
+    var currentChart = null;
+    
+    function updatePageContent() {
+        var container = document.getElementById('pageContent');
+        document.getElementById('currentPageNum').innerText = currentPage;
+        document.getElementById('prevBtn').disabled = (currentPage === 1);
+        document.getElementById('nextBtn').disabled = (currentPage === totalPages);
+        
+        if (currentPage === 1) renderPage1(container);
+        else if (currentPage === 2) renderPage2(container);
+        else if (currentPage === 3) renderPage3(container);
+        else if (currentPage === 4) renderPage4(container);
+        else if (currentPage === 5) renderPage5(container);
+        else if (currentPage === 6) renderPage6(container);
+    }
+    
+    // ==================== HALAMAN 1: PETA ====================
+    function renderPage1(container) {
+        container.innerHTML = `
+            <div class="card">
+                <h3>🗺️ Peta Lokasi E-VISER</h3>
+                <div id="map"></div>
+                <div class="legend">
+                    <div><div class="status-dot hijau"></div> Normal (0-50 item/menit)</div>
+                    <div><div class="status-dot kuning"></div> Siaga (50-100 item/menit)</div>
+                    <div><div class="status-dot merah"></div> Intersepsi Aktif (>100 item/menit)</div>
+                </div>
+                <p style="margin-top: 15px; font-size: 12px; color: #6c757d;">📍 Klik marker untuk melihat detail berat per jenis plastik (PET, HDPE, PP, PS, PVC)</p>
+            </div>
+        `;
+        
+        if (map) map.remove();
+        map = L.map('map').setView([-6.5, 109.0], 7);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OSM & CartoDB', subdomains: 'abcd'
+        }).addTo(map);
+        
+        function getMarkerIcon(status) {
+            var color = status === 'hijau' ? '#28a745' : (status === 'kuning' ? '#ffc107' : '#dc3545');
+            return L.divIcon({
+                html: `<div style="background:${color}; width:28px; height:28px; border-radius:50% 50% 50% 0; transform:rotate(-45deg); box-shadow:0 3px 6px rgba(0,0,0,0.3); border:2px solid white;"></div>`,
+                iconSize: [28,28], iconAnchor: [14,28], popupAnchor: [0,-25]
+            });
+        }
+        
+        locations.forEach(function(loc) {
+            var statusText = loc.status === 'hijau' ? '🟢 Normal' : (loc.status === 'kuning' ? '🟡 Siaga' : '🔴 Intersepsi Aktif');
+            var popupContent = `
+                <div style="min-width: 220px;">
+                    <b style="font-size:14px;">📍 ${loc.name}</b><br>
+                    Status: ${statusText}<br>
+                    Laju Sampah: ${loc.itemsPerMin} item/menit<br>
+                    Total: ${loc.totalSampah} kg/hari<br><br>
+                    <b>📦 Berat per Jenis Plastik:</b><br>
+                    <span class="plastic-badge badge-pet">PET</span> ${loc.volume.PET} kg<br>
+                    <span class="plastic-badge badge-hdpe">HDPE</span> ${loc.volume.HDPE} kg<br>
+                    <span class="plastic-badge badge-pp">PP</span> ${loc.volume.PP} kg<br>
+                    <span class="plastic-badge badge-ps">PS</span> ${loc.volume.PS} kg<br>
+                    <span class="plastic-badge badge-pvc">PVC</span> ${loc.volume.PVC} kg<br>
+                    <button onclick="sendCommand('reset_${loc.id}')" style="background:#dc3545; color:white; border:none; padding:5px 10px; border-radius:5px; margin-top:10px; cursor:pointer;">🔄 Reset Kontainer</button>
+                </div>
+            `;
+            L.marker([loc.lat, loc.lng], { icon: getMarkerIcon(loc.status) }).addTo(map).bindPopup(popupContent);
+        });
+    }
+    
+    // ==================== HALAMAN 2: STATISTIK & GRAFIK ====================
+    function renderPage2(container) {
+        container.innerHTML = `
+            <div class="card">
+                <h3>📊 Ringkasan Hari Ini</h3>
+                <div class="filter-row">
+                    <label>📍 Filter Lokasi:</label>
+                    <select id="statsFilter" class="filter-select" onchange="updateStatsAndChart()">
+                        <option value="all">📌 Semua Lokasi</option>
+                        ${locations.map(l => `<option value="${l.name}">📍 ${l.name}</option>`).join('')}
+                    </select>
+                </div>
+                <div id="statsContainer">
+                    <div class="stats-grid">
+                        <div class="stat-box"><div class="stat-number" id="statTotal">0</div><div class="stat-label">Total Sampah (kg)</div></div>
+                        <div class="stat-box"><div class="stat-number" id="statItems">0</div><div class="stat-label">Item per Menit</div></div>
+                        <div class="stat-box"><div class="stat-number" id="statTitik">0</div><div class="stat-label">Titik Aktif</div></div>
+                    </div>
+                </div>
+                <canvas id="statsChart" height="250"></canvas>
+            </div>
+        `;
+        updateStatsAndChart();
+    }
+    
+    window.updateStatsAndChart = function() {
+        var filter = document.getElementById('statsFilter').value;
+        var filteredData = filter === 'all' ? rawData : rawData.filter(r => r.lokasi === filter);
+        var filteredLokasi = filter === 'all' ? locations : locations.filter(l => l.name === filter);
+        
+        var totalBerat = filteredData.reduce((sum, r) => sum + r.berat, 0);
+        var totalItems = filteredLokasi.reduce((sum, l) => sum + l.itemsPerMin, 0);
+        var petData = filteredData.filter(r => r.jenis === 'PET').reduce((s,r)=>s+r.berat,0);
+        var hdpeData = filteredData.filter(r => r.jenis === 'HDPE').reduce((s,r)=>s+r.berat,0);
+        var ppData = filteredData.filter(r => r.jenis === 'PP').reduce((s,r)=>s+r.berat,0);
+        var psData = filteredData.filter(r => r.jenis === 'PS').reduce((s,r)=>s+r.berat,0);
+        var pvcData = filteredData.filter(r => r.jenis === 'PVC').reduce((s,r)=>s+r.berat,0);
+        
+        document.getElementById('statTotal').innerText = totalBerat;
+        document.getElementById('statItems').innerText = totalItems;
+        document.getElementById('statTitik').innerText = filteredLokasi.length;
+        
+        var ctx = document.getElementById('statsChart').getContext('2d');
+        if (currentChart) currentChart.destroy();
+        currentChart = new Chart(ctx, {
+            type: 'bar',
+            data: { labels: ['PET', 'HDPE', 'PP', 'PS', 'PVC'], 
+                    datasets: [{ label: 'Berat (kg)', data: [petData, hdpeData, ppData, psData, pvcData], 
+                                backgroundColor: ['#1a5276','#2e86c1','#48c9b0','#5dade2','#85c1e9'], borderRadius: 8 }] },
+            options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'top' } } }
+        });
+    };
+    
+    // ==================== HALAMAN 3: KONTROL OVERRIDE ====================
+    function renderPage3(container) {
+        container.innerHTML = `
+            <div class="card">
+                <h3>🎮 Kontrol Override Sistem</h3>
+                <p style="margin-bottom: 15px; color: #6c757d;">Kirim perintah jarak jauh ke perangkat keras E-VISER di lapangan melalui protokol MQTT.</p>
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="sendCommand('naikkan_jaring')">🔝 Naikkan Jaring</button>
+                    <button class="btn btn-primary" onclick="sendCommand('turunkan_jaring')">🔽 Turunkan Jaring</button>
+                    <button class="btn btn-primary" onclick="sendCommand('aktifkan_lengan')">🦾 Aktifkan Lengan</button>
+                    <button class="btn btn-warning" onclick="sendCommand('nonaktifkan_lengan')">⏸️ Nonaktifkan Lengan</button>
+                    <button class="btn btn-danger" onclick="sendCommand('reset_container')">🔄 Reset Kontainer</button>
+                </div>
+                <div id="commandStatus" style="margin-top: 15px; padding: 10px; background: #e9ecef; border-radius: 8px; font-size: 12px;">
+                    ✅ Sistem siap | Klik tombol untuk mengirim perintah
+                </div>
+            </div>
+            <div class="card">
+                <h3>⚙️ Status Perangkat</h3>
+                <div class="stats-grid">
+                    <div class="stat-box"><div class="stat-number">🟢</div><div class="stat-label">Jaring: Normal</div></div>
+                    <div class="stat-box"><div class="stat-number">🦾</div><div class="stat-label">Lengan: Aktif</div></div>
+                    <div class="stat-box"><div class="stat-number">📦</div><div class="stat-label">Kontainer: 10 unit</div></div>
+                </div>
+            </div>
+        `;
+    }
+    
+    // ==================== HALAMAN 4: DATA REAL-TIME TABEL ====================
+    function renderPage4(container) {
+        var tableRows = '';
+        rawData.forEach(function(row) {
+            tableRows += `<tr><td>${row.waktu}</td><td>${row.lokasi}</td><td>${row.jenis}</td><td>${row.berat}</td><td>${row.status}</td><td>${row.volume}</td></tr>`;
+        });
+        container.innerHTML = `
+            <div class="card">
+                <h3>📋 Data Real-Time Per Titik</h3>
+                <div class="filter-row">
+                    <select id="locationFilterTable" class="filter-select" onchange="filterTablePage4()">
+                        <option value="all">📌 Semua Lokasi</option>
+                        ${locations.map(l => `<option value="${l.name}">📍 ${l.name}</option>`).join('')}
+                    </select>
+                    <button class="btn btn-primary" onclick="filterTablePage4()">🔍 Tampilkan</button>
+                    <button class="btn btn-success" onclick="resetFilterPage4()">🔄 Reset</button>
+                </div>
+                <div class="table-container">
+                    <table id="dataTablePage4">
+                        <thead><tr><th>Waktu</th><th>Lokasi</th><th>Jenis</th><th>Berat (kg)</th><th>Status</th><th>Volume</th></tr></thead>
+                        <tbody id="tableBodyPage4">${tableRows}</tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+    }
+    
+    window.filterTablePage4 = function() {
+        var filter = document.getElementById('locationFilterTable').value;
+        var rows = document.querySelectorAll('#tableBodyPage4 tr');
+        rows.forEach(function(row) {
+            var lokasi = row.cells[1] ? row.cells[1].innerText : '';
+            row.style.display = (filter === 'all' || lokasi === filter) ? '' : 'none';
+        });
+    };
+    
+    window.resetFilterPage4 = function() {
+        document.getElementById('locationFilterTable').value = 'all';
+        var rows = document.querySelectorAll('#tableBodyPage4 tr');
+        rows.forEach(function(row) { row.style.display = ''; });
+    };
+    
+    // ==================== HALAMAN 5: DETAIL 10 TITIK (DENGAN FILTER LOKASI) ====================
+    function renderPage5(container) {
+        container.innerHTML = `
+            <div class="card">
+                <h3>📍 Detail Titik Pemantauan</h3>
+                <div class="filter-row">
+                    <label>🔍 Filter Berdasarkan Lokasi:</label>
+                    <select id="detailLocationFilter" class="filter-select" onchange="updateDetailPage5()">
+                        <option value="all">📌 Semua Lokasi (10 titik)</option>
+                        ${locations.map(l => `<option value="${l.name}">📍 ${l.name}</option>`).join('')}
+                    </select>
+                    <button class="btn btn-primary" onclick="updateDetailPage5()">🔍 Tampilkan</button>
+                    <button class="btn btn-success" onclick="resetDetailFilterPage5()">🔄 Reset</button>
+                </div>
+                <div id="detailTitikContainer" style="max-height: 450px; overflow-y: auto;"></div>
+            </div>
+        `;
+        updateDetailPage5();
+    }
+    
+    window.updateDetailPage5 = function() {
+        var filter = document.getElementById('detailLocationFilter').value;
+        var filteredLokasi = filter === 'all' ? locations : locations.filter(l => l.name === filter);
+        var container = document.getElementById('detailTitikContainer');
+        
+        if (!container) return;
+        
+        if (filteredLokasi.length === 0) {
+            container.innerHTML = '<p style="text-align: center; padding: 20px;">Tidak ada data untuk lokasi yang dipilih.</p>';
+            return;
+        }
+        
+        var titikHtml = '';
+        filteredLokasi.forEach(function(loc) {
+            var statusText = loc.status === 'hijau' ? '🟢 Normal' : (loc.status === 'kuning' ? '🟡 Siaga' : '🔴 Intersepsi Aktif');
+            titikHtml += `
+                <div class="detail-titik-item ${loc.status}">
+                    <strong>📍 ${loc.name}</strong><br>
+                    Status: ${statusText}<br>
+                    Laju Sampah: ${loc.itemsPerMin} item/menit | Total: ${loc.totalSampah} kg/hari<br>
+                    <span style="font-size: 11px; color: #6c757d;">Volume Kontainer:</span><br>
+                    <span class="plastic-badge badge-pet">PET</span> ${loc.volume.PET} kg &nbsp;
+                    <span class="plastic-badge badge-hdpe">HDPE</span> ${loc.volume.HDPE} kg &nbsp;
+                    <span class="plastic-badge badge-pp">PP</span> ${loc.volume.PP} kg &nbsp;
+                    <span class="plastic-badge badge-ps">PS</span> ${loc.volume.PS} kg &nbsp;
+                    <span class="plastic-badge badge-pvc">PVC</span> ${loc.volume.PVC} kg
+                </div>
+            `;
+        });
+        container.innerHTML = titikHtml;
+    };
+    
+    window.resetDetailFilterPage5 = function() {
+        document.getElementById('detailLocationFilter').value = 'all';
+        updateDetailPage5();
+    };
+    
+    // ==================== HALAMAN 6: EKSPOR & LAPORAN ====================
+    function renderPage6(container) {
+        var totalBerat = rawData.reduce((sum, r) => sum + r.berat, 0);
+        var petData = rawData.filter(r => r.jenis === 'PET').reduce((s,r)=>s+r.berat,0);
+        container.innerHTML = `
+            <div class="card">
+                <h3>📎 Ekspor Data & Laporan</h3>
+                <div class="stats-grid">
+                    <div class="stat-box"><div class="stat-number">${totalBerat}</div><div class="stat-label">Total Sampah (kg)</div></div>
+                    <div class="stat-box"><div class="stat-number">${locations.length}</div><div class="stat-label">Titik Aktif</div></div>
+                    <div class="stat-box"><div class="stat-number">${petData}</div><div class="stat-label">PET Dominan (kg)</div></div>
+                </div>
+                <div class="btn-group" style="margin-top: 20px;">
+                    <button class="export-btn" onclick="exportCSVPage6()">📎 Ekspor CSV (Tabel Lengkap)</button>
+                    <button class="export-btn" onclick="exportPDFPage6()">📄 Ekspor PDF (Laporan Bulanan)</button>
+                </div>
+                <p style="margin-top: 20px; font-size: 12px; color: #6c757d;">📊 Laporan bulanan berisi: ringkasan statistik, grafik tren per jenis plastik, dan peta status akhir periode.</p>
+            </div>
+        `;
+    }
+    
+    window.exportCSVPage6 = function() {
+        var data = [['Waktu', 'Lokasi', 'Jenis', 'Berat(kg)', 'Status', 'Volume']];
+        rawData.forEach(function(r) { data.push([r.waktu, r.lokasi, r.jenis, r.berat, r.status, r.volume]); });
+        var csv = data.map(row => row.join(',')).join('\n');
+        var blob = new Blob([csv], { type: 'text/csv' });
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'E-VISER_Data.csv';
+        link.click();
+    };
+    
+    window.exportPDFPage6 = function() {
+        var totalBerat = rawData.reduce((s,r)=>s+r.berat,0);
+        alert('📄 Laporan bulanan diunduh.\n\n📊 Ringkasan:\n- Total sampah: ' + totalBerat + ' kg\n- 10 titik pemantauan aktif\n- PET dominan: ' + rawData.filter(r=>r.jenis==='PET').reduce((s,r)=>s+r.berat,0) + ' kg');
+    };
+    
+    window.sendCommand = function(cmd) {
+        var statusDiv = document.getElementById('commandStatus');
+        if (statusDiv) {
+            statusDiv.innerHTML = '📨 Mengirim perintah: ' + cmd + '...';
+            setTimeout(function() { statusDiv.innerHTML = '✅ Perintah "' + cmd + '" berhasil dieksekusi (' + new Date().toLocaleTimeString() + ')'; }, 1000);
+        } else { alert('Perintah: ' + cmd); }
+    };
+    
+    function changePage(delta) {
+        var newPage = currentPage + delta;
+        if (newPage >= 1 && newPage <= totalPages) {
+            currentPage = newPage;
+            updatePageContent();
+        }
+    }
+    window.changePage = changePage;
+    
+    updatePageContent();
+</script>
+</body>
+</html>
